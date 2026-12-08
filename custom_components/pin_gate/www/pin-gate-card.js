@@ -59,7 +59,7 @@ class PinGateCard extends HTMLElement {
           background:var(--secondary-background-color); color:var(--primary-text-color);
           font-size:19px; cursor:pointer; }
         .actions { display:flex; gap:9px; margin-top:14px; }
-        .actions button { flex:1; font-size:14px; }
+        .actions button { flex:1; font-size:24px; font-weight:600; }
         .error { min-height:20px; color:var(--error-color); font-size:13px; margin:8px 0; }
       </style>
       <ha-card>
@@ -96,7 +96,7 @@ class PinGateCard extends HTMLElement {
           <button data-key="clear">C</button><button data-key="0">0</button><button data-key="back">⌫</button>
         </div>
         <div class="error"></div>
-        <div class="actions"><button data-action="cancel">Abbrechen</button><button data-action="submit">Bestätigen</button></div>
+        <div class="actions"><button data-action="cancel" aria-label="Abbrechen" title="Abbrechen">✕</button><button data-action="submit" aria-label="Bestätigen" title="Bestätigen">✓</button></div>
       </section>
     `;
     this.shadowRoot.appendChild(this._overlay);
