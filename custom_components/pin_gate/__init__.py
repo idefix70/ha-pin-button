@@ -5,8 +5,6 @@ import hashlib
 import hmac
 import time
 from pathlib import Path
-from typing import Any
-
 import voluptuous as vol
 
 from homeassistant.components.frontend import add_extra_js_url
@@ -40,12 +38,6 @@ def _verify_pin(pin: str, salt_hex: str, expected_hex: str) -> bool:
         return False
     actual = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, _ITERATIONS)
     return hmac.compare_digest(actual, expected)
-
-
-async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    """Set up PIN Gate."""
-    hass.data.setdefault(DOMAIN, {})
-    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
