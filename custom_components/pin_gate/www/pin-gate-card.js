@@ -1,4 +1,17 @@
 class PinGateCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("pin-gate-card-editor");
+  }
+
+  static getStubConfig() {
+    return {
+      name: "PIN Gate",
+      icon: "mdi:lock",
+      service: "lock.unlock",
+      service_data: {},
+    };
+  }
+
   setConfig(config) {
     if (!config.service || !config.service.includes(".")) {
       throw new Error("PIN Gate: configure service as domain.service");
@@ -9,7 +22,7 @@ class PinGateCard extends HTMLElement {
       service_data: {},
       ...config,
     };
-    this.attachShadow({ mode: "open" });
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._render();
   }
 
@@ -24,10 +37,15 @@ class PinGateCard extends HTMLElement {
   _render() {
     this.shadowRoot.innerHTML = `
       <style>
-        ha-card { padding: 16px; cursor: pointer; }
-        .tile { display:flex; align-items:center; gap:16px; min-height:48px; }
-        .tile ha-icon { --mdc-icon-size: 30px; }
-        .name { font-size: 16px; font-weight: 500; }
+        ha-card { padding: 12px 16px; cursor: pointer; }
+        .tile { display:flex; align-items:center; gap:12px; min-height:48px; }
+        .tile ha-icon { --mdc-icon-size: 24px; color:var(--state-icon-color, var(--primary-text-color)); }
+        .name {
+          font-size: var(--ha-font-size-m, 16px) !important;
+          line-height: 1.35;
+          font-weight: 500;
+          color: var(--primary-text-color);
+        }
         .overlay { position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.55);
           display:flex; align-items:center; justify-content:center; padding:16px; }
         .dialog { box-sizing:border-box; width:min(340px,100%); padding:22px; border-radius:18px;
@@ -145,11 +163,102 @@ class PinGateCard extends HTMLElement {
   }
 }
 
-customElements.define("pin-gate-card", PinGateCard);
+class PinGateCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = {
+      name: "PIN Gate",
+      icon: "mdi:lock",
+      service: "",
+      service_data: {},
+      ...config,
+    };
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      this._render();
+    }
+    this._syncFields();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+  }
+
+  _render() {
+    this.shadowRoot.innerHTML = `
+      <style>
+        .field { display:block; margin:0 0 14px; }
+        label { display:block; margin:0 0 6px; color:var(--primary-text-color); font-size:14px; }
+        input, textarea { box-sizing:border-box; width:100%; padding:10px 12px;
+          border:1px solid var(--outline-color, var(--divider-color)); border-radius:8px;
+          background:var(--card-background-color); color:var(--primary-text-color);
+          font:inherit; font-size:14px; }
+        textarea { min-height:110px; resize:vertical; font-family:monospace; }
+        .hint { color:var(--secondary-text-color); font-size:12px; margin-top:5px; }
+        .error { color:var(--error-color); font-size:12px; min-height:16px; }
+      </style>
+      <div class="field"><label for="name">Name auf der Kachel</label><input id="name" type="text"></div>
+      <div class="field"><label for="icon">Icon (z. B. mdi:door-open)</label><input id="icon" type="text"></div>
+      <div class="field"><label for="service">Home-Assistant-Dienst (domain.service)</label><input id="service" type="text" placeholder="lock.unlock"></div>
+      <div class="field">
+        <label for="service_data">Dienst-Daten (JSON)</label>
+        <textarea id="service_data" spellcheck="false" placeholder='{"entity_id":"lock.front_door"}'></textarea>
+        <div class="hint">Zum Beispiel entity_id oder weitere Daten für den gewählten Dienst.</div>
+        <div class="error" id="error"></div>
+      </div>
+    `;
+    for (const id of ["name", "icon", "service", "service_data"]) {
+      this.shadowRoot.getElementById(id).addEventListener("input", () => this._valueChanged());
+    }
+  }
+
+  _syncFields() {
+    if (!this.shadowRoot) return;
+    this.shadowRoot.getElementById("name").value = this._config.name || "";
+    this.shadowRoot.getElementById("icon").value = this._config.icon || "";
+    this.shadowRoot.getElementById("service").value = this._config.service || "";
+    this.shadowRoot.getElementById("service_data").value =
+      JSON.stringify(this._config.service_data || {}, null, 2);
+  }
+
+  _valueChanged() {
+    const get = (id) => this.shadowRoot.getElementById(id).value;
+    let serviceData;
+    try {
+      serviceData = JSON.parse(get("service_data") || "{}");
+      if (!serviceData || Array.isArray(serviceData) || typeof serviceData !== "object") {
+        throw new Error("Dienst-Daten müssen ein JSON-Objekt sein.");
+      }
+    } catch (err) {
+      this.shadowRoot.getElementById("error").textContent = "Ungültiges JSON in den Dienst-Daten.";
+      return;
+    }
+    this.shadowRoot.getElementById("error").textContent = "";
+    const config = {
+      ...this._config,
+      name: get("name").trim() || "PIN Gate",
+      icon: get("icon").trim() || "mdi:lock",
+      service: get("service").trim(),
+      service_data: serviceData,
+    };
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", {
+      detail: { config },
+      bubbles: true,
+      composed: true,
+    }));
+  }
+}
+
+if (!customElements.get("pin-gate-card")) {
+  customElements.define("pin-gate-card", PinGateCard);
+}
+if (!customElements.get("pin-gate-card-editor")) {
+  customElements.define("pin-gate-card-editor", PinGateCardEditor);
+}
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "pin-gate-card",
   name: "PIN Gate",
-  description: "A tile that prompts for a server-verified PIN before calling a Home Assistant service.",
+  description: "PIN-geschützte Kachel zum Ausführen eines Home-Assistant-Dienstes.",
   preview: false,
 });
