@@ -9,6 +9,8 @@ class PinGateCard extends HTMLElement {
       icon: "mdi:lock",
       service: "lock.unlock",
       service_data: {},
+      show_name: true,
+      show_icon: true,
     };
   }
 
@@ -17,6 +19,8 @@ class PinGateCard extends HTMLElement {
     this.config = {
       name: "PIN Gate",
       icon: "mdi:lock",
+      show_name: true,
+      show_icon: true,
       service_data: {},
       ...config,
     };
@@ -62,12 +66,14 @@ class PinGateCard extends HTMLElement {
       </style>
       <ha-card>
         <div class="tile" role="button" tabindex="0">
-          <ha-icon></ha-icon><div class="name"></div>
+          ${this.config.show_icon !== false ? '<ha-icon></ha-icon>' : ""}${this.config.show_name !== false ? '<div class="name"></div>' : ""}
         </div>
       </ha-card>
     `;
-    this.shadowRoot.querySelector("ha-icon").setAttribute("icon", this.config.icon);
-    this.shadowRoot.querySelector(".name").textContent = this.config.name;
+    const icon = this.shadowRoot.querySelector("ha-icon");
+    if (icon) icon.setAttribute("icon", this.config.icon || "mdi:lock");
+    const name = this.shadowRoot.querySelector(".name");
+    if (name) name.textContent = this.config.name || "PIN Gate";
     const tile = this.shadowRoot.querySelector(".tile");
     tile.addEventListener("click", () => this._openDialog());
     tile.addEventListener("keydown", (event) => {
@@ -259,6 +265,8 @@ class PinGateCardEditor extends HTMLElement {
     this._config = {
       name: "PIN Gate",
       icon: "mdi:lock",
+      show_name: true,
+      show_icon: true,
       service: "",
       service_data: {},
       ...config,
@@ -269,6 +277,8 @@ class PinGateCardEditor extends HTMLElement {
       action: this._config.service || "",
       name: this._config.name,
       icon: this._config.icon,
+      show_name: this._config.show_name !== false,
+      show_icon: this._config.show_icon !== false,
     };
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
@@ -305,6 +315,7 @@ class PinGateCardEditor extends HTMLElement {
         disabled: !this._data?.entity || actions.length === 0,
         selector: {
           select: {
+            mode: "dropdown",
             options: actions,
           },
         },
@@ -316,6 +327,14 @@ class PinGateCardEditor extends HTMLElement {
       {
         name: "icon",
         selector: { icon: {} },
+      },
+      {
+        name: "show_name",
+        selector: { boolean: {} },
+      },
+      {
+        name: "show_icon",
+        selector: { boolean: {} },
       },
     ];
   }
@@ -331,8 +350,10 @@ class PinGateCardEditor extends HTMLElement {
     this._form.computeLabel = (schema) => ({
       entity: "Entität",
       action: "Funktion",
-      name: "Name auf der Kachel",
+      name: "Beschriftung",
       icon: "Icon",
+      show_name: "Beschriftung anzeigen",
+      show_icon: "Icon anzeigen",
     })[schema.name] || schema.name;
     this._form.addEventListener("value-changed", (event) => this._valueChanged(event));
   }
@@ -368,6 +389,8 @@ class PinGateCardEditor extends HTMLElement {
       entity: this._data.entity || "",
       name: (this._data.name || "").trim() || "PIN Gate",
       icon: this._data.icon || "mdi:lock",
+      show_name: this._data.show_name !== false,
+      show_icon: this._data.show_icon !== false,
       service,
       service_data: serviceData,
     };
