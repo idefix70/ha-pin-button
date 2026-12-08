@@ -13,9 +13,7 @@ class PinGateCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config.service || !config.service.includes(".")) {
-      throw new Error("PIN Gate: configure service as domain.service");
-    }
+    // An empty service is allowed while the visual editor is being configured.
     this.config = {
       name: "PIN Gate",
       icon: "mdi:lock",
@@ -134,6 +132,10 @@ class PinGateCard extends HTMLElement {
   async _submit() {
     if (!this._pin || !this._hass) return;
     const error = this._overlay.querySelector(".error");
+    if (!this.config.service || !this.config.service.includes(".")) {
+      error.textContent = "Bitte zuerst eine Funktion konfigurieren.";
+      return;
+    }
     const submit = this._overlay.querySelector('[data-action="submit"]');
     submit.disabled = true;
     error.textContent = "";
@@ -163,84 +165,214 @@ class PinGateCard extends HTMLElement {
   }
 }
 
+const PIN_GATE_ACTIONS = {
+  light: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+    ["toggle", "Umschalten"],
+  ],
+  switch: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+    ["toggle", "Umschalten"],
+  ],
+  input_boolean: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+    ["toggle", "Umschalten"],
+  ],
+  lock: [
+    ["lock", "Verriegeln"],
+    ["unlock", "Entriegeln"],
+    ["open", "Tür öffnen"],
+  ],
+  cover: [
+    ["open_cover", "Öffnen"],
+    ["close_cover", "Schließen"],
+    ["stop_cover", "Anhalten"],
+  ],
+  fan: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+    ["toggle", "Umschalten"],
+  ],
+  climate: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+  ],
+  media_player: [
+    ["media_play", "Wiedergabe"],
+    ["media_pause", "Pause"],
+    ["media_stop", "Stopp"],
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+  ],
+  vacuum: [
+    ["start", "Starten"],
+    ["pause", "Pausieren"],
+    ["stop", "Stoppen"],
+    ["return_to_base", "Zur Ladestation"],
+  ],
+  button: [["press", "Drücken"]],
+  input_button: [["press", "Drücken"]],
+  scene: [["turn_on", "Aktivieren"]],
+  script: [["turn_on", "Ausführen"]],
+  automation: [
+    ["trigger", "Auslösen"],
+    ["turn_on", "Aktivieren"],
+    ["turn_off", "Deaktivieren"],
+  ],
+  humidifier: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+  ],
+  water_heater: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+  ],
+  valve: [
+    ["open_valve", "Öffnen"],
+    ["close_valve", "Schließen"],
+    ["stop_valve", "Anhalten"],
+  ],
+  siren: [
+    ["turn_on", "Einschalten"],
+    ["turn_off", "Ausschalten"],
+  ],
+  lawn_mower: [
+    ["mow", "Mähen starten"],
+    ["pause", "Pausieren"],
+    ["dock", "Zur Ladestation"],
+  ],
+  alarm_control_panel: [
+    ["alarm_disarm", "Unscharf schalten"],
+    ["alarm_arm_home", "Anwesend scharf schalten"],
+    ["alarm_arm_away", "Abwesend scharf schalten"],
+  ],
+};
+
 class PinGateCardEditor extends HTMLElement {
   setConfig(config) {
+    const legacyEntity = Array.isArray(config.service_data?.entity_id)
+      ? config.service_data.entity_id[0]
+      : config.service_data?.entity_id;
     this._config = {
       name: "PIN Gate",
       icon: "mdi:lock",
       service: "",
       service_data: {},
       ...config,
+      entity: config.entity || legacyEntity || "",
+    };
+    this._data = {
+      entity: this._config.entity,
+      action: this._config.service || "",
+      name: this._config.name,
+      icon: this._config.icon,
     };
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this._render();
     }
-    this._syncFields();
+    this._syncForm();
   }
 
   set hass(hass) {
     this._hass = hass;
+    this._syncForm();
+  }
+
+  _getActions(entityId) {
+    if (!entityId) return [];
+    const domain = entityId.split(".")[0];
+    return (PIN_GATE_ACTIONS[domain] || []).map(([service, label]) => ({
+      value: domain + "." + service,
+      label,
+    }));
+  }
+
+  _getSchema() {
+    const actions = this._getActions(this._data?.entity);
+    return [
+      {
+        name: "entity",
+        required: true,
+        selector: { entity: {} },
+      },
+      {
+        name: "action",
+        required: true,
+        disabled: !this._data?.entity || actions.length === 0,
+        selector: {
+          select: {
+            options: actions,
+          },
+        },
+      },
+      {
+        name: "name",
+        selector: { text: {} },
+      },
+      {
+        name: "icon",
+        selector: { icon: {} },
+      },
+    ];
   }
 
   _render() {
     this.shadowRoot.innerHTML = `
       <style>
-        .field { display:block; margin:0 0 14px; }
-        label { display:block; margin:0 0 6px; color:var(--primary-text-color); font-size:14px; }
-        input, textarea { box-sizing:border-box; width:100%; padding:10px 12px;
-          border:1px solid var(--outline-color, var(--divider-color)); border-radius:8px;
-          background:var(--card-background-color); color:var(--primary-text-color);
-          font:inherit; font-size:14px; }
-        textarea { min-height:110px; resize:vertical; font-family:monospace; }
-        .hint { color:var(--secondary-text-color); font-size:12px; margin-top:5px; }
-        .error { color:var(--error-color); font-size:12px; min-height:16px; }
+        ha-form { display:block; }
       </style>
-      <div class="field"><label for="name">Name auf der Kachel</label><input id="name" type="text"></div>
-      <div class="field"><label for="icon">Icon (z. B. mdi:door-open)</label><input id="icon" type="text"></div>
-      <div class="field"><label for="service">Home-Assistant-Dienst (domain.service)</label><input id="service" type="text" placeholder="lock.unlock"></div>
-      <div class="field">
-        <label for="service_data">Dienst-Daten (JSON)</label>
-        <textarea id="service_data" spellcheck="false" placeholder='{"entity_id":"lock.front_door"}'></textarea>
-        <div class="hint">Zum Beispiel entity_id oder weitere Daten für den gewählten Dienst.</div>
-        <div class="error" id="error"></div>
-      </div>
+      <ha-form id="form"></ha-form>
     `;
-    for (const id of ["name", "icon", "service", "service_data"]) {
-      this.shadowRoot.getElementById(id).addEventListener("input", () => this._valueChanged());
-    }
+    this._form = this.shadowRoot.getElementById("form");
+    this._form.computeLabel = (schema) => ({
+      entity: "Entität",
+      action: "Funktion",
+      name: "Name auf der Kachel",
+      icon: "Icon",
+    })[schema.name] || schema.name;
+    this._form.addEventListener("value-changed", (event) => this._valueChanged(event));
   }
 
-  _syncFields() {
-    if (!this.shadowRoot) return;
-    this.shadowRoot.getElementById("name").value = this._config.name || "";
-    this.shadowRoot.getElementById("icon").value = this._config.icon || "";
-    this.shadowRoot.getElementById("service").value = this._config.service || "";
-    this.shadowRoot.getElementById("service_data").value =
-      JSON.stringify(this._config.service_data || {}, null, 2);
+  _syncForm() {
+    if (!this._form || !this._data) return;
+    if (this._hass) this._form.hass = this._hass;
+    this._form.data = { ...this._data };
+    this._form.schema = this._getSchema();
   }
 
-  _valueChanged() {
-    const get = (id) => this.shadowRoot.getElementById(id).value;
-    let serviceData;
-    try {
-      serviceData = JSON.parse(get("service_data") || "{}");
-      if (!serviceData || Array.isArray(serviceData) || typeof serviceData !== "object") {
-        throw new Error("Dienst-Daten müssen ein JSON-Objekt sein.");
-      }
-    } catch (err) {
-      this.shadowRoot.getElementById("error").textContent = "Ungültiges JSON in den Dienst-Daten.";
-      return;
+  _valueChanged(event) {
+    const value = event.detail.value || {};
+    const previousEntity = this._data.entity;
+    this._data = {
+      ...this._data,
+      ...value,
+    };
+
+    const actions = this._getActions(this._data.entity);
+    if (this._data.entity !== previousEntity &&
+        !actions.some((option) => option.value === this._data.action)) {
+      this._data.action = "";
     }
-    this.shadowRoot.getElementById("error").textContent = "";
+
+    const service = this._data.action || "";
+    const serviceData = { ...(this._config.service_data || {}) };
+    if (this._data.entity) serviceData.entity_id = this._data.entity;
+    else delete serviceData.entity_id;
+
     const config = {
       ...this._config,
-      name: get("name").trim() || "PIN Gate",
-      icon: get("icon").trim() || "mdi:lock",
-      service: get("service").trim(),
+      entity: this._data.entity || "",
+      name: (this._data.name || "").trim() || "PIN Gate",
+      icon: this._data.icon || "mdi:lock",
+      service,
       service_data: serviceData,
     };
     this._config = config;
+    this._syncForm();
     this.dispatchEvent(new CustomEvent("config-changed", {
       detail: { config },
       bubbles: true,
