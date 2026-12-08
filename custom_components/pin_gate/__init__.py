@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import logging
-import secrets
 import time
 from pathlib import Path
 from typing import Any
@@ -18,8 +16,6 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN, PLATFORMS
 
-_LOGGER = logging.getLogger(__name__)
-_HASH_NAME = "sha256"
 _ITERATIONS = 310_000
 _LOCKOUT_SECONDS = 60
 _MAX_FAILURES = 5
@@ -28,47 +24,49 @@ _FAILURES: dict[str, tuple[int, float]] = {}
 EXECUTE_SCHEMA = vol.Schema(
     {
         vol.Required("pin"): vol.All(cv.string, vol.Length(min=4, max=8)),
-        vol.Required("domain"): cv.string,
-        vol.Required("service"): cv.string,
+        vol.Required("domain"): vol.All(cv.string, vol.Length(min=1)),
+        vol.Required("service"): vol.All(cv.string, vol.Length(min=1)),
         vol.Optional("service_data", default={}): dict,
     }
 )
 
 
-def _entry_key(hass: HomeAssistant) -> str:
-    entries = hass.config_entries.async_entries(DOMAIN)
-    return entries[0].entry_id if entries else ""
-
-
 def _verify_pin(pin: str, salt_hex: str, expected_hex: str) -> bool:
+    """Compare a candidate PIN with the stored PBKDF2 hash."""
     try:
         salt = bytes.fromhex(salt_hex)
         expected = bytes.fromhex(expected_hex)
-    except ValueError:
+    except (TypeError, ValueError):
         return False
-    actual = hashlib.pbkdf2_hmac(_HASH_NAME, pin.encode(), salt, _ITERATIONS)
+    actual = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, _ITERATIONS)
     return hmac.compare_digest(actual, expected)
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up PIN Gate."""
+    hass.data.setdefault(DOMAIN, {})
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
     """Set up a configured PIN Gate entry."""
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = entry.data
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {**entry.data, **entry.options}
 
-    card_path = Path(__file__).parent / "www" / "pin-gate-card.js"
-    url_path = f"/{DOMAIN}/pin-gate-card.js"
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(url_path, str(card_path), cache_headers=True)]
-    )
-    add_extra_js_url(hass, url_path)
+    if not hass.data[DOMAIN].get("_frontend_registered"):
+        card_path = Path(__file__).parent / "www" / "pin-gate-card.js"
+        url_path = f"/{DOMAIN}/pin-gate-card.js"
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(url_path, str(card_path), cache_headers=True)]
+        )
+        add_extra_js_url(hass, url_path)
+        hass.data[DOMAIN]["_frontend_registered"] = True
 
     async def async_execute(call: ServiceCall) -> None:
         """Verify the PIN and call the requested service."""
-        data = hass.data[DOMAIN].get(_entry_key(hass), {})
+        entry_data = next(
+            (value for key, value in hass.data[DOMAIN].items() if not key.startswith("_")),
+            {},
+        )
         user_key = call.context.user_id or "unauthenticated"
         failures, locked_until = _FAILURES.get(user_key, (0, 0.0))
         now = time.monotonic()
@@ -76,13 +74,12 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
         if now < locked_until:
             raise vol.Invalid("PIN entry is temporarily locked. Try again later.")
 
-        pin = str(call.data["pin"])
-        if not _verify_pin(pin, data.get("pin_salt", ""), data.get("pin_hash", "")):
+        pin = call.data["pin"]
+        if not _verify_pin(pin, entry_data.get("pin_salt", ""), entry_data.get("pin_hash", "")):
             failures += 1
-            if failures >= _MAX_FAILURES:
-                _FAILURES[user_key] = (0, now + _LOCKOUT_SECONDS)
-            else:
-                _FAILURES[user_key] = (failures, 0.0)
+            _FAILURES[user_key] = (
+                (0, now + _LOCKOUT_SECONDS) if failures >= _MAX_FAILURES else (failures, 0.0)
+            )
             raise vol.Invalid("Incorrect PIN.")
 
         _FAILURES.pop(user_key, None)
@@ -110,7 +107,7 @@ async def async_unload_entry(hass: HomeAssistant, entry) -> bool:
     """Unload a PIN Gate config entry."""
     if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
-        if not hass.config_entries.async_entries(DOMAIN):
+        if not any(not key.startswith("_") for key in hass.data.get(DOMAIN, {})):
             hass.services.async_remove(DOMAIN, "execute")
         return True
     return False
