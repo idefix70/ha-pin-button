@@ -41,7 +41,7 @@ class PinGateCard extends HTMLElement {
         .tile { display:flex; align-items:center; gap:12px; min-height:48px; }
         .tile ha-icon { --mdc-icon-size: 24px; color:var(--state-icon-color, var(--primary-text-color)); }
         .name {
-          font-size: var(--ha-font-size-m, 16px) !important;
+          font-size: 14px !important;
           line-height: 1.35;
           font-weight: 500;
           color: var(--primary-text-color);
