@@ -23,7 +23,9 @@ On Home Assistant versions with the built-in Marketplace, add the public GitHub 
 
 ## Lovelace card
 
-Add a manual card to a dashboard:
+The card includes a visual editor in the Home Assistant dashboard UI. When adding a **PIN Gate** card, choose the visual editor to configure the tile name, icon, target service (`domain.service`), and service data as JSON. YAML mode remains available.
+
+For YAML mode, add a manual card to a dashboard:
 
 ```yaml
 type: custom:pin-gate-card
