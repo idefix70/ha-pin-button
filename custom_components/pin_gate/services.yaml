@@ -1,0 +1,31 @@
+execute:
+  name: Execute protected action
+  description: Verify the PIN and then call the requested Home Assistant service.
+  fields:
+    pin:
+      name: PIN
+      description: Numeric PIN configured in the integration.
+      required: true
+      selector:
+        text:
+          type: password
+    domain:
+      name: Service domain
+      description: Domain of the service to call after successful verification.
+      required: true
+      example: light
+      selector:
+        text:
+    service:
+      name: Service
+      description: Service name to call after successful verification.
+      required: true
+      example: turn_on
+      selector:
+        text:
+    service_data:
+      name: Service data
+      description: Data passed to the target service.
+      required: false
+      selector:
+        object:
