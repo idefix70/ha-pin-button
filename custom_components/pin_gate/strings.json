@@ -1,0 +1,32 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PIN Gate",
+        "description": "Set a numeric PIN with 4 to 8 digits.",
+        "data": {
+          "pin": "PIN",
+          "confirm_pin": "Confirm PIN"
+        }
+      }
+    },
+    "error": {
+      "invalid_pin": "The PIN must contain 4 to 8 digits.",
+      "pin_mismatch": "The PIN entries do not match."
+    },
+    "abort": {
+      "already_configured": "PIN Gate is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Change PIN",
+        "data": {
+          "pin": "New PIN",
+          "confirm_pin": "Confirm new PIN"
+        }
+      }
+    }
+  }
+}
