@@ -7,12 +7,35 @@ import secrets
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_PIN
 from homeassistant.core import callback
 
 from .const import DOMAIN
 
 _ITERATIONS = 310_000
+
+
+def _hashed_pin(pin: str) -> dict[str, str]:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, _ITERATIONS)
+    return {"pin_salt": salt.hex(), "pin_hash": digest.hex()}
+
+
+def _pin_schema():
+    return vol.Schema(
+        {
+            vol.Required("pin"): str,
+            vol.Required("confirm_pin"): str,
+        }
+    )
+
+
+def _validate_pin(user_input):
+    pin = user_input["pin"]
+    if not pin.isascii() or not pin.isdigit() or not 4 <= len(pin) <= 8:
+        return "invalid_pin"
+    if pin != user_input["confirm_pin"]:
+        return "pin_mismatch"
+    return None
 
 
 class PinGateConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -24,65 +47,44 @@ class PinGateConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Set up the PIN."""
         errors = {}
         if user_input is not None:
-            pin = user_input[CONF_PIN]
-            if not pin.isdigit() or not 4 <= len(pin) <= 8:
-                errors["base"] = "invalid_pin"
-            elif pin != user_input["confirm_pin"]:
-                errors["base"] = "pin_mismatch"
+            error = _validate_pin(user_input)
+            if error:
+                errors["base"] = error
             else:
                 await self.async_set_unique_id(DOMAIN)
                 self._abort_if_unique_id_configured()
-                salt = secrets.token_bytes(16)
-                pin_hash = hashlib.pbkdf2_hmac(
-                    "sha256", pin.encode(), salt, _ITERATIONS
-                ).hex()
                 return self.async_create_entry(
-                    title="PIN Gate",
-                    data={"pin_salt": salt.hex(), "pin_hash": pin_hash},
+                    title="PIN Gate", data=_hashed_pin(user_input["pin"])
                 )
 
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_PIN): str,
-                vol.Required("confirm_pin"): str,
-            }
-        )
         return self.async_show_form(
-            step_id="user", data_schema=schema, errors=errors
+            step_id="user", data_schema=_pin_schema(), errors=errors
         )
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return PinGateOptionsFlow()
+        return PinGateOptionsFlow(config_entry)
 
 
 class PinGateOptionsFlow(config_entries.OptionsFlow):
     """Allow changing the PIN."""
 
+    def __init__(self, config_entry):
+        self.config_entry = config_entry
+
     async def async_step_init(self, user_input=None):
+        """Update the stored PIN hash."""
         errors = {}
         if user_input is not None:
-            pin = user_input[CONF_PIN]
-            if not pin.isdigit() or not 4 <= len(pin) <= 8:
-                errors["base"] = "invalid_pin"
-            elif pin != user_input["confirm_pin"]:
-                errors["base"] = "pin_mismatch"
+            error = _validate_pin(user_input)
+            if error:
+                errors["base"] = error
             else:
-                salt = secrets.token_bytes(16)
-                pin_hash = hashlib.pbkdf2_hmac(
-                    "sha256", pin.encode(), salt, _ITERATIONS
-                ).hex()
                 return self.async_create_entry(
-                    title="", data={"pin_salt": salt.hex(), "pin_hash": pin_hash}
+                    title="", data=_hashed_pin(user_input["pin"])
                 )
 
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_PIN): str,
-                vol.Required("confirm_pin"): str,
-            }
-        )
         return self.async_show_form(
-            step_id="init", data_schema=schema, errors=errors
+            step_id="init", data_schema=_pin_schema(), errors=errors
         )
