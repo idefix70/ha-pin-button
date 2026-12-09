@@ -1,4 +1,4 @@
-const PIN_GATE_FRONTEND_VERSION = "0.4.3";
+const PIN_GATE_FRONTEND_VERSION = "0.4.4";
 
 class PinGateCard extends HTMLElement {
   static getConfigElement() {
@@ -14,6 +14,7 @@ class PinGateCard extends HTMLElement {
       show_name: true,
       show_icon: true,
       icon_position: "left",
+      icon_color_mode: "theme",
       icon_color: null,
       icon_color_on: null,
       icon_color_off: null,
@@ -28,6 +29,7 @@ class PinGateCard extends HTMLElement {
       show_name: true,
       show_icon: true,
       icon_position: "left",
+      icon_color_mode: "theme",
       icon_color: null,
       icon_color_on: null,
       icon_color_off: null,
@@ -167,10 +169,15 @@ class PinGateCard extends HTMLElement {
     }
     const icon = this.shadowRoot.querySelector(".tile ha-icon");
     if (!icon) return;
-    const stateColor = this._getEntityState() === "on"
-      ? this._formatIconColor(this.config.icon_color_on)
-      : this._formatIconColor(this.config.icon_color_off);
-    const color = stateColor || this._formatIconColor(this.config.icon_color);
+    const mode = this.config.icon_color_mode || "theme";
+    let color = "";
+    if (mode === "fixed") {
+      color = this._formatIconColor(this.config.icon_color);
+    } else if (mode === "state") {
+      color = this._getEntityState() === "on"
+        ? this._formatIconColor(this.config.icon_color_on)
+        : this._formatIconColor(this.config.icon_color_off);
+    }
     icon.style.color = color || "var(--state-icon-color, var(--primary-text-color))";
   }
 
@@ -374,6 +381,7 @@ class PinGateCardEditor extends HTMLElement {
       show_name: this._config.show_name !== false,
       show_icon: this._config.show_icon !== false,
       icon_position: this._config.icon_position || "left",
+      icon_color_mode: this._config.icon_color_mode || "theme",
       icon_color: this._config.icon_color || null,
       icon_color_on: this._config.icon_color_on || null,
       icon_color_off: this._config.icon_color_off || null,
@@ -448,17 +456,30 @@ class PinGateCardEditor extends HTMLElement {
         },
       },
       {
-        name: "icon_color",
-        selector: { color_rgb: {} },
+        name: "icon_color_mode",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "theme", label: "Theme-Farbe" },
+              { value: "fixed", label: "Feste Farbe" },
+              { value: "state", label: "Zustandsabhängig (Ein/Aus)" },
+            ],
+          },
+        },
       },
-      {
-        name: "icon_color_on",
-        selector: { color_rgb: {} },
-      },
-      {
-        name: "icon_color_off",
-        selector: { color_rgb: {} },
-      },
+      ...(this._data?.icon_color_mode === "fixed"
+        ? [{
+            name: "icon_color",
+            selector: { color_rgb: {} },
+          }]
+        : []),
+      ...(this._data?.icon_color_mode === "state"
+        ? [
+            { name: "icon_color_on", selector: { color_rgb: {} } },
+            { name: "icon_color_off", selector: { color_rgb: {} } },
+          ]
+        : []),
     ];
   }
 
@@ -478,6 +499,7 @@ class PinGateCardEditor extends HTMLElement {
       show_name: "Beschriftung anzeigen",
       show_icon: "Icon anzeigen",
       icon_position: "Position des Icons",
+      icon_color_mode: "Farbmodus",
       icon_color: "Icon-Farbe (fest)",
       icon_color_on: "Icon-Farbe bei Ein",
       icon_color_off: "Icon-Farbe bei Aus",
@@ -519,6 +541,7 @@ class PinGateCardEditor extends HTMLElement {
       show_name: this._data.show_name !== false,
       show_icon: this._data.show_icon !== false,
       icon_position: this._data.icon_position || "left",
+      icon_color_mode: this._data.icon_color_mode || "theme",
       icon_color: this._data.icon_color || null,
       icon_color_on: this._data.icon_color_on || null,
       icon_color_off: this._data.icon_color_off || null,
