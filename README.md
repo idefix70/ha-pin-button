@@ -9,6 +9,7 @@ A Home Assistant custom integration and Lovelace tile card. Tapping the card ope
 - Configurable target service and service data per card.
 - Failed-attempt throttling and temporary lockout.
 - Lovelace JavaScript module is served and registered by the integration; no separate `/local/` resource setup is required.
+- The card checks its loaded frontend version against the installed integration and displays a reload notification with a **Jetzt neu laden** action when they differ.
 
 ## Installation with HACS
 
