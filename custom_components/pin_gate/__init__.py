@@ -65,7 +65,8 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(url_path, str(card_path), cache_headers=True)]
         )
-        add_extra_js_url(hass, url_path)
+        # Version the resource URL so browsers do not reuse a cached card after an update.
+        add_extra_js_url(hass, f"{url_path}?v={VERSION}")
         hass.data[DOMAIN]["_frontend_registered"] = True
 
     async def async_execute(call: ServiceCall) -> None:
