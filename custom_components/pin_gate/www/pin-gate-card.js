@@ -1,4 +1,4 @@
-const PIN_GATE_FRONTEND_VERSION = "0.4.2";
+const PIN_GATE_FRONTEND_VERSION = "0.4.3";
 
 class PinGateCard extends HTMLElement {
   static getConfigElement() {
