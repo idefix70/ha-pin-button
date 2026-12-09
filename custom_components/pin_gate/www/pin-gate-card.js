@@ -36,11 +36,21 @@ class PinGateCard extends HTMLElement {
     return 1;
   }
 
+  // Default size for the Sections view; explicit grid_options in the
+  // dashboard configuration can override this value.
+  getGridOptions() {
+    return {
+      rows: 1,
+      min_rows: 1,
+    };
+  }
+
   _render() {
     this.shadowRoot.innerHTML = `
       <style>
-        ha-card { padding: 12px 16px; cursor: pointer; }
-        .tile { display:flex; align-items:center; gap:12px; min-height:48px; }
+        :host { display:block; height:100%; }
+        ha-card { box-sizing:border-box; height:100%; padding:8px 16px; cursor:pointer; }
+        .tile { display:flex; align-items:center; gap:12px; height:100%; min-height:40px; box-sizing:border-box; }
         .tile ha-icon { --mdc-icon-size: 24px; color:var(--state-icon-color, var(--primary-text-color)); }
         .name {
           font-size: 14px !important;
