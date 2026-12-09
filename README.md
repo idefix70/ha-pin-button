@@ -47,6 +47,21 @@ service_data:
   entity_id: alarm_control_panel.home
 ```
 
+In a Sections dashboard, the card also supports the standard `grid_options` sizing. For example:
+
+```yaml
+type: custom:pin-gate-card
+name: Garage öffnen
+icon: mdi:garage
+service: cover.open_cover
+service_data:
+  entity_id: cover.garage
+grid_options:
+  rows: 2
+```
+
+You can also use fractional row values such as `1.5` where supported by your Home Assistant dashboard version.
+
 The service is called only after the server confirms the PIN. The card does not store the PIN.
 
 ## Security notes
