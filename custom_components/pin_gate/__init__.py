@@ -9,10 +9,11 @@ import voluptuous as vol
 
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.components import websocket_api
 from homeassistant.helpers import config_validation as cv
 
-from .const import DOMAIN, PLATFORMS
+from .const import DOMAIN, PLATFORMS, VERSION
 
 _ITERATIONS = 310_000
 _LOCKOUT_SECONDS = 60
@@ -40,9 +41,23 @@ def _verify_pin(pin: str, salt_hex: str, expected_hex: str) -> bool:
     return hmac.compare_digest(actual, expected)
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): "pin_gate/frontend_version"}
+)
+@callback
+def websocket_get_frontend_version(hass, connection, msg):
+    """Return the installed PIN Gate frontend version."""
+    connection.send_result(msg["id"], {"version": VERSION})
+
+
 async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
     """Set up a configured PIN Gate entry."""
+
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {**entry.data, **entry.options}
+
+    if not hass.data[DOMAIN].get("_frontend_ws_registered"):
+        websocket_api.async_register_command(hass, websocket_get_frontend_version)
+        hass.data[DOMAIN]["_frontend_ws_registered"] = True
 
     if not hass.data[DOMAIN].get("_frontend_registered"):
         card_path = Path(__file__).parent / "www" / "pin-gate-card.js"
