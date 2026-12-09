@@ -1,3 +1,5 @@
+const PIN_GATE_FRONTEND_VERSION = "0.4.2";
+
 class PinGateCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("pin-gate-card-editor");
@@ -30,6 +32,42 @@ class PinGateCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._checkForFrontendUpdate();
+  }
+
+  async _checkForFrontendUpdate() {
+    if (!this._hass?.callWS || this._updateToastShown) return;
+    const now = Date.now();
+    if (now - (this._lastVersionCheck || 0) < 60000) return;
+    this._lastVersionCheck = now;
+    try {
+      const result = await this._hass.callWS({
+        type: "pin_gate/frontend_version",
+      });
+      if (
+        result?.version &&
+        result.version !== PIN_GATE_FRONTEND_VERSION &&
+        !this._updateToastShown
+      ) {
+        this._updateToastShown = true;
+        this.dispatchEvent(new CustomEvent("hass-notification", {
+          detail: {
+            id: "pin-gate-frontend-update",
+            message: "PIN Gate wurde aktualisiert. Bitte das Dashboard neu laden.",
+            duration: -1,
+            dismissable: true,
+            action: {
+              text: "Jetzt neu laden",
+              action: () => window.location.reload(),
+            },
+          },
+          bubbles: true,
+          composed: true,
+        }));
+      }
+    } catch (_err) {
+      // The version check is best-effort; retry on a later Home Assistant update.
+    }
   }
 
   getCardSize() {
