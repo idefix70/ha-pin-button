@@ -13,6 +13,10 @@ class PinGateCard extends HTMLElement {
       service_data: {},
       show_name: true,
       show_icon: true,
+      icon_position: "left",
+      icon_color: null,
+      icon_color_on: null,
+      icon_color_off: null,
     };
   }
 
@@ -23,6 +27,10 @@ class PinGateCard extends HTMLElement {
       icon: "mdi:lock",
       show_name: true,
       show_icon: true,
+      icon_position: "left",
+      icon_color: null,
+      icon_color_on: null,
+      icon_color_off: null,
       service_data: {},
       ...config,
     };
@@ -33,6 +41,7 @@ class PinGateCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._checkForFrontendUpdate();
+    this._applyIconPresentation();
   }
 
   async _checkForFrontendUpdate() {
@@ -88,8 +97,11 @@ class PinGateCard extends HTMLElement {
       <style>
         :host { display:block; height:100%; }
         ha-card { box-sizing:border-box; height:100%; padding:8px 16px; cursor:pointer; }
-        .tile { display:flex; align-items:center; gap:12px; height:100%; min-height:40px; box-sizing:border-box; }
-        .tile ha-icon { --mdc-icon-size: 24px; color:var(--state-icon-color, var(--primary-text-color)); }
+        .tile { display:flex; flex-direction:row; align-items:center; gap:12px; height:100%; min-height:40px; box-sizing:border-box; }
+        .tile.position-right { flex-direction:row-reverse; }
+        .tile.position-top { flex-direction:column; justify-content:center; gap:6px; }
+        .tile.position-top .name { text-align:center; }
+        .tile ha-icon { --mdc-icon-size: 24px; color:var(--state-icon-color, var(--primary-text-color)); flex:0 0 auto; }
         .name {
           font-size: 14px !important;
           line-height: 1.35;
@@ -123,6 +135,7 @@ class PinGateCard extends HTMLElement {
     const name = this.shadowRoot.querySelector(".name");
     if (name) name.textContent = this.config.name || "PIN Gate";
     const tile = this.shadowRoot.querySelector(".tile");
+    this._applyIconPresentation();
     tile.addEventListener("click", () => this._openDialog());
     tile.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -130,6 +143,35 @@ class PinGateCard extends HTMLElement {
         this._openDialog();
       }
     });
+  }
+
+  _getEntityState() {
+    const entityId = this.config.entity || this.config.service_data?.entity_id;
+    const id = Array.isArray(entityId) ? entityId[0] : entityId;
+    return id ? this._hass?.states?.[id]?.state : undefined;
+  }
+
+  _formatIconColor(value) {
+    if (Array.isArray(value) && value.length === 3) {
+      return "rgb(" + value.map((part) => Math.max(0, Math.min(255, Number(part) || 0))).join(", ") + ")";
+    }
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  _applyIconPresentation() {
+    if (!this.shadowRoot || !this.config) return;
+    const tile = this.shadowRoot.querySelector(".tile");
+    if (tile) {
+      tile.classList.toggle("position-right", this.config.icon_position === "right");
+      tile.classList.toggle("position-top", this.config.icon_position === "top");
+    }
+    const icon = this.shadowRoot.querySelector(".tile ha-icon");
+    if (!icon) return;
+    const stateColor = this._getEntityState() === "on"
+      ? this._formatIconColor(this.config.icon_color_on)
+      : this._formatIconColor(this.config.icon_color_off);
+    const color = stateColor || this._formatIconColor(this.config.icon_color);
+    icon.style.color = color || "var(--state-icon-color, var(--primary-text-color))";
   }
 
   _openDialog() {
@@ -315,6 +357,10 @@ class PinGateCardEditor extends HTMLElement {
       icon: "mdi:lock",
       show_name: true,
       show_icon: true,
+      icon_position: "left",
+      icon_color: null,
+      icon_color_on: null,
+      icon_color_off: null,
       service: "",
       service_data: {},
       ...config,
@@ -327,6 +373,10 @@ class PinGateCardEditor extends HTMLElement {
       icon: this._config.icon,
       show_name: this._config.show_name !== false,
       show_icon: this._config.show_icon !== false,
+      icon_position: this._config.icon_position || "left",
+      icon_color: this._config.icon_color || null,
+      icon_color_on: this._config.icon_color_on || null,
+      icon_color_off: this._config.icon_color_off || null,
     };
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
@@ -384,6 +434,31 @@ class PinGateCardEditor extends HTMLElement {
         name: "show_icon",
         selector: { boolean: {} },
       },
+      {
+        name: "icon_position",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "left", label: "Links neben dem Text" },
+              { value: "top", label: "Über dem Text" },
+              { value: "right", label: "Rechts neben dem Text" },
+            ],
+          },
+        },
+      },
+      {
+        name: "icon_color",
+        selector: { color_rgb: {} },
+      },
+      {
+        name: "icon_color_on",
+        selector: { color_rgb: {} },
+      },
+      {
+        name: "icon_color_off",
+        selector: { color_rgb: {} },
+      },
     ];
   }
 
@@ -402,6 +477,10 @@ class PinGateCardEditor extends HTMLElement {
       icon: "Icon",
       show_name: "Beschriftung anzeigen",
       show_icon: "Icon anzeigen",
+      icon_position: "Position des Icons",
+      icon_color: "Icon-Farbe (fest)",
+      icon_color_on: "Icon-Farbe bei Ein",
+      icon_color_off: "Icon-Farbe bei Aus",
     })[schema.name] || schema.name;
     this._form.addEventListener("value-changed", (event) => this._valueChanged(event));
   }
@@ -439,6 +518,10 @@ class PinGateCardEditor extends HTMLElement {
       icon: this._data.icon || "mdi:lock",
       show_name: this._data.show_name !== false,
       show_icon: this._data.show_icon !== false,
+      icon_position: this._data.icon_position || "left",
+      icon_color: this._data.icon_color || null,
+      icon_color_on: this._data.icon_color_on || null,
+      icon_color_off: this._data.icon_color_off || null,
       service,
       service_data: serviceData,
     };
