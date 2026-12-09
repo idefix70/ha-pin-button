@@ -9,6 +9,8 @@ A Home Assistant custom integration and Lovelace tile card. Tapping the card ope
 - Configurable target service and service data per card.
 - Failed-attempt throttling and temporary lockout.
 - Lovelace JavaScript module is served and registered by the integration; no separate `/local/` resource setup is required.
+- Configurable icon color: a fixed color or separate colors for the entity's `on` and non-`on` states.
+- Configurable icon position: left of the label, above it, or right of it.
 - The card checks its loaded frontend version against the installed integration and displays a reload notification with a **Jetzt neu laden** action when they differ.
 
 ## Installation with HACS
@@ -24,7 +26,7 @@ On Home Assistant versions with the built-in Marketplace, add the public GitHub 
 
 ## Lovelace card
 
-The card includes a visual editor in the Home Assistant dashboard UI. When adding a **PIN Gate** card, choose the visual editor to configure the tile name, icon, target service (`domain.service`), and service data as JSON. YAML mode remains available.
+The card includes a visual editor in the Home Assistant dashboard UI. When adding a **PIN Gate** card, choose the visual editor to configure the tile name, icon, icon color and position, target service (`domain.service`), and service data as JSON. YAML mode remains available.
 
 For YAML mode, add a manual card to a dashboard:
 
